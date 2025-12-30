@@ -28,7 +28,7 @@
         }
         .message-box {
             max-width: 80%;
-            border-radius: 1.5rem; /* Mais arredondado */
+            border-radius: 1.5rem; 
             padding: 1rem 1.25rem;
             margin-bottom: 0.75rem;
             line-height: 1.5;
@@ -119,11 +119,10 @@
     </div>
 
     <script>
-        // Configurações da API
-        // NOTA: No ambiente Canvas, esta chave é injetada automaticamente.
-        // Para Vercel/Produção, use a variável de ambiente 'GEMINI_API_KEY'
-        // e certifique-se de que o backend ou edge function a use para fazer a chamada de forma segura.
-        const apiKey = "";
+        // A variável apiKey DEVE ser mantida vazia para o ambiente Canvas injetar a chave.
+        const apiKey = ""; 
+        
+        // Usando o modelo solicitado: gemini-2.5-flash-preview-09-2025
         const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
         const messagesContainer = document.getElementById('messages');
         const chatInput = document.getElementById('chatInput');
@@ -142,7 +141,7 @@
             messageDiv.classList.add('message-box', 'text-base', 'shadow-md');
             messageDiv.classList.add(sender === 'user' ? 'user-message' : 'ai-message');
             
-            // Converte texto em Markdown para HTML simples (opcionalmente pode usar uma biblioteca)
+            // Converte texto em Markdown para HTML simples
             const htmlText = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
                                  .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" class="text-blue-200 underline">$1</a>')
                                  .replace(/\n/g, '<br>');
@@ -175,7 +174,7 @@
             if (sources.length > 0) {
                 text += "\n\n**Fontes:**\n";
                 sources.forEach((source, index) => {
-                    text += `${index + 1}. [${source.title}](${source.uri})\n`;
+                    text += `${index + 1}. [${source.title}](${source.uri})`;
                 });
             }
             
@@ -197,7 +196,7 @@
 
             // 2. Mostrar indicador de carregamento
             loadingIndicator.classList.remove('hidden');
-            messagesContainer.scrollTop = messagesContainer.scrollHeight; // Scroll para o loading
+            messagesContainer.scrollTop = messagesContainer.scrollHeight; 
 
             isFetching = true;
             sendBtn.disabled = true;
@@ -206,7 +205,7 @@
 
             const payload = {
                 contents: [{ parts: [{ text: userQuery }] }],
-                // Habilita o Google Search para grounding (respostas atuais)
+                // Habilita o Google Search para grounding
                 tools: [{ "google_search": {} }],
                 systemInstruction: {
                     parts: [{ text: systemPrompt }]
@@ -235,9 +234,16 @@
                             console.error("Resposta da API incompleta:", result);
                         }
                         break; // Sucesso, sai do loop
-                    } else if (response.status === 429) {
+                    } else if (response.status === 403) {
+                        // TRATAMENTO ESPECÍFICO PARA O ERRO 403
+                        const errorMsg = "Erro 403: Chave da API ausente ou inválida. Isso pode ser um problema de ambiente ou a chave não foi injetada. Verifique se a variável **GEMINI_API_KEY** está configurada corretamente no seu ambiente de produção.";
+                        addMessage(errorMsg, 'ai');
+                        console.error(errorMsg, await response.text());
+                        break; // Não tenta novamente, pois é um erro de permissão.
+                    }
+                     else if (response.status === 429) {
                         // Lidar com Too Many Requests (429) - Retry com backoff
-                        throw new Error("Rate limit exceeded.");
+                        throw new Error("Limite de taxa (Rate limit) excedido.");
                     } else {
                         // Outros erros HTTP
                         const errorText = await response.text();
@@ -247,7 +253,7 @@
                     console.error(`Erro na tentativa ${attempt + 1}:`, error);
 
                     if (attempt === MAX_RETRIES - 1) {
-                        addMessage(`Desculpe, houve um erro ao se comunicar com a IA após várias tentativas: ${error.message}`, 'ai');
+                        addMessage(`Desculpe, houve um erro fatal: ${error.message}. Tente novamente mais tarde.`, 'ai');
                     } else {
                         // Espera com backoff exponencial
                         await new Promise(resolve => setTimeout(resolve, currentDelay));
